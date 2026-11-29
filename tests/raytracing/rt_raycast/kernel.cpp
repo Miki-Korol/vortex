@@ -46,7 +46,7 @@ __kernel void kernel_main(kernel_arg_t* arg) {
 
   // Perspective primary ray (same framing as regression/raycast).
   float x_ndc = (x + 0.5f) / arg->dst_width  - 0.5f;
-  float y_ndc = (y + 0.5f) / arg->dst_height - 0.5f;
+  float y_ndc = 0.5f - (y + 0.5f) / arg->dst_height;
   float x_vp = x_ndc * arg->viewplane_x;
   float y_vp = y_ndc * arg->viewplane_y;
   vec3 pt_cam = v3add(v3add(v3scale(arg->camera_right, x_vp),

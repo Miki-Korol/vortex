@@ -442,7 +442,7 @@ int main(int argc, char** argv) {
   std::vector<uint32_t> ref_img(W * H, 0);
   for (uint32_t y = 0; y < H; ++y) {
     for (uint32_t x = 0; x < W; ++x) {
-      float xn = (x + 0.5f) / W - 0.5f, yn = (y + 0.5f) / H - 0.5f;
+      float xn = (x + 0.5f) / W - 0.5f, yn = 0.5f - (y + 0.5f) / H;
       vec3 pc = v3add(v3add(v3scale(arg.camera_right, xn*arg.viewplane_x),
                             v3scale(arg.camera_up, yn*arg.viewplane_y)),
                       arg.camera_forward);
