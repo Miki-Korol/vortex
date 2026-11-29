@@ -36,6 +36,11 @@
 #include "constants.h"
 #include "types.h"
 #include "rtu_bvh.h"  // VxBvhInstance — bound to the flat offsets below
+//Miki_(11/29)
+//include indexable queue for prefetch candidates and unordered set for already prefetched cands
+#include <deque>
+#include <unordered_set>
+
 
 namespace vortex { namespace rtu {
 
@@ -484,6 +489,11 @@ struct Slot {
 #ifndef VX_CFG_RTU_TTP_K3
 #define VX_CFG_RTU_TTP_K3 16
 #endif
+//Miki_(11/29) 
+//configs prefetching enable stwitch
+#ifndef VX_CFG_RTU_TTP_ENABLE
+#define VX_CFG_RTU_TTP_ENABLE 0
+#endif
 
 // The functional scene image a context walks through: the lines it has already
 // pulled, keyed by address. A read of a line it does not hold is a miss — the
@@ -528,6 +538,12 @@ struct Context {
   // root, so the work of the newest step is the difference against these.
   uint64_t chg_box = 0, chg_tri = 0, chg_inst = 0, chg_restart = 0;
   uint64_t chg_nodes = 0, chg_leaves = 0;
+  //Miki_(11/29)
+  //TTP queue holds lines waiting to be prefetched
+  //queue filled with prefetch candidates on stalls
+  std::deque<uint64_t> ttp_queue;
+  //set of all lines already prefetched. stops duplicate prefetch requests
+  std::unordered_set<uint64_t> ttp_sent;
 };
 
 // Shader queue entry. One per yielded (slot, lane). The
