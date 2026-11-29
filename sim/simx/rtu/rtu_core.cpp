@@ -282,6 +282,12 @@ public:
         (unsigned long long)p.miss_callbacks,
         (unsigned long long)p.is_callbacks,
         (unsigned long long)p.reformation_yields);
+    //Miki_(11/28)
+    std::fprintf(stderr,
+        "[rtu-stats] ttp_fetch_state s0=%llu s1=%llu s2=%llu s3+=%llu ttp_cand_lines=%llu\n",
+        (unsigned long long)p.ttp_fetch_state[0], (unsigned long long)p.ttp_fetch_state[1],
+        (unsigned long long)p.ttp_fetch_state[2], (unsigned long long)p.ttp_fetch_state[3],
+        (unsigned long long)p.ttp_cand_lines);
   }
 
   void reset() {
@@ -582,6 +588,9 @@ public:
     if (r.stalled) {
       cx.req_addr   = sv.miss_line;
       cx.next_state = CtxState::REQ;
+      //Miki_(11/28) 
+      perf_stats_.ttp_fetch_state[std::min(sv.ttp_state, 3u)] += 1;
+      perf_stats_.ttp_cand_lines += sv.ttp_lines.size();
     } else {
       s.lanes[cx.lane] = result;   // carries cb_pending if the ray yielded
       if (raylog::enabled()) raylog::on_walk_done(cx.lines);

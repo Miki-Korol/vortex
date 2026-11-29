@@ -473,6 +473,18 @@ struct Slot {
   uint8_t   coh_signature = 0;
 };
 
+//Miki_(11/28)
+//Per state prefetches
+#ifndef VX_CFG_RTU_TTP_K1
+#define VX_CFG_RTU_TTP_K1 1
+#endif
+#ifndef VX_CFG_RTU_TTP_K2
+#define VX_CFG_RTU_TTP_K2 2
+#endif
+#ifndef VX_CFG_RTU_TTP_K3
+#define VX_CFG_RTU_TTP_K3 16
+#endif
+
 // The functional scene image a context walks through: the lines it has already
 // pulled, keyed by address. A read of a line it does not hold is a miss — the
 // walker reports it and stops, and the context fetches it. That is the whole
@@ -483,6 +495,9 @@ struct SceneView {
   uint32_t byte_off  = 0;   // scene base within that line
   bool     miss      = false;
   uint64_t miss_line = 0;
+  //Miki_(11/28)
+  uint32_t ttp_state = 0;              // TTP STATE
+  std::vector<uint64_t> ttp_lines;     // Lines to be prefetched
 };
 
 struct Context {
@@ -558,6 +573,10 @@ struct PerfStats {
   // Trail restarts of the VX_CFG_RTU_STACK_DEPTH short stack. The node, box and
   // descent counts above include the restarted walks' re-descents.
   uint64_t bvh_stack_restarts    = 0;
+  //Miki_(11/28)
+  //TTP Stats:
+  uint64_t ttp_fetch_state[4] = {}; //FSM states at each node.
+  uint64_t ttp_cand_lines     = 0; //prefetch candidates produced during traversal. 
   // Callback-pipeline counters: candidate lanes returned to the warp, by type.
   uint64_t ahs_callbacks       = 0;
   uint64_t chs_callbacks       = 0;

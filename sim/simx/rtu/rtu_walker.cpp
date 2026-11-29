@@ -151,6 +151,8 @@ struct ShortStack {
   uint32_t trl_rank = 0;
   bool     restart  = false;   // the walk must unwind and start over
   uint64_t visits   = 0;
+  //Miki_(11/28)
+  uint64_t pop_streak = 0; //TTP FSM state.  
 
   void set_path(uint32_t lvl, uint32_t rank) {
     if (lvl < kLevels) path[lvl] = rank;
@@ -159,6 +161,36 @@ struct ShortStack {
     return (lvl < kLevels) ? path[lvl] : 0;
   }
 };
+//Miki_(11/28)
+constexpr uint32_t TTPNodeBytes = sizeof(VxBvhInternalNode); //bytes per stack entry (bytes per node)
+
+inline uint32_t ttp_degree(uint32_t ttp_state){ //ttp state reading helper funct
+  switch(ttp_state){
+    case 1: return VX_CFG_RTU_TTP_K1; //configurable (defined in rtu_types.h)
+    case 2: return VX_CFG_RTU_TTP_K2;
+    case 3: return VX_CFG_RTU_TTP_K3;
+    default: return 0;
+  }
+}
+
+void ttp_collect(SceneView& sv, const ShortStack& ss){
+  sv.ttp_state = ss.pop_streak; //update
+  sv.ttp_lines.clear(); //reset
+  const uint32_t n = uint32_t(ss.entries.size());
+  const uint32_t k = std::min(ttp_degree(ss.pop_streak), n);
+  for (uint32_t i = 0; i < k; ++i) {
+    const auto& e = ss.entries[n - 1 - i];
+    const uint32_t first = sv.byte_off + e.off;
+    const uint32_t last  = first + TTPNodeBytes - 1;
+    for (uint32_t b = first / VX_CFG_MEM_BLOCK_SIZE; b <= last / VX_CFG_MEM_BLOCK_SIZE; ++b) {
+      const uint64_t line = sv.base_line + uint64_t(b) * VX_CFG_MEM_BLOCK_SIZE;
+      if (line == sv.miss_line || sv.lines->count(line)) continue;
+      if (std::find(sv.ttp_lines.begin(), sv.ttp_lines.end(), line) == sv.ttp_lines.end())
+        sv.ttp_lines.push_back(line);
+    }
+  }
+}
+
 
 // Depth-first walker for one BVH sub-tree under the supplied (object-space)
 // ray, rooted at level root_lvl. Recurses on LeafInst so each instance's BLAS
@@ -451,6 +483,8 @@ void walk_bvh4_subtree(SceneView& sv,
         }
         current = hits[dsc].offset;
         ++lvl;
+        //Miki_(11/28)
+        ss.pop_streak = 1; //allways pops after descending ()
         ss.set_path(lvl, dsc);
         if (ss.follow && lvl == ss.trl_lvl) {
           ss.follow = false;
@@ -469,6 +503,9 @@ void walk_bvh4_subtree(SceneView& sv,
     ss.follow = false;
     const ShortStack::Entry e = ss.entries.back();
     ss.entries.pop_back();
+    //Miki_(11/28)
+    if (ss.pop_streak < 3) ++ss.pop_streak; //update FSM state
+
     current = e.off;
     lvl     = e.lvl;
     ss.set_path(e.lvl, e.rank);
@@ -778,7 +815,12 @@ WalkResult Bvh4Walker::walk_lane(const RtuReq& req, uint32_t t, SceneView& sv,
   ss.entries.reserve(VX_CFG_RTU_STACK_DEPTH);
   for (;;) {
     walk_bvh4_subtree(sv, ro, rd, root_off, 0, 0, 0, 0, ctx, ss, perf);
-    if (sv.miss) return {true, false};
+    //Miki_(11/28)
+    //on miss collect prefetch lines and reset popstreak if stack cleared
+    if (sv.miss) {
+      ttp_collect(sv,ss);
+      return {true, false};
+    }
     if (!ss.restart) break;
     ss.entries.clear();
     ss.restart  = false;
@@ -786,6 +828,8 @@ WalkResult Bvh4Walker::walk_lane(const RtuReq& req, uint32_t t, SceneView& sv,
     ss.follow   = true;
     ss.trl_lvl  = ss.nd_lvl;
     ss.trl_rank = ss.nd_rank;
+    //reset popstreak
+    ss.pop_streak = 0;
   }
 
   return {false, emit_lane_result(req, l, t, ctx)};
