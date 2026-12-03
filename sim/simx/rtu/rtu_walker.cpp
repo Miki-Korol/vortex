@@ -162,7 +162,7 @@ struct ShortStack {
   }
 };
 //Miki_(11/28)
-constexpr uint32_t TTPNodeBytes = sizeof(VxBvhInternalNode); //bytes per stack entry (bytes per node)
+constexpr uint32_t TTPNodeBytes = sizeof(VxBvhInternalNode); //bytes per stack entry (bytes per node) (found in types.h)
 
 inline uint32_t ttp_degree(uint32_t ttp_state){ //ttp state reading helper funct
   switch(ttp_state){
@@ -176,17 +176,17 @@ inline uint32_t ttp_degree(uint32_t ttp_state){ //ttp state reading helper funct
 void ttp_collect(SceneView& sv, const ShortStack& ss){
   sv.ttp_state = ss.pop_streak; //update
   sv.ttp_lines.clear(); //reset
-  const uint32_t n = uint32_t(ss.entries.size());
-  const uint32_t k = std::min(ttp_degree(ss.pop_streak), n);
+  const uint32_t n = uint32_t(ss.entries.size()); //stack size
+  const uint32_t k = std::min(ttp_degree(ss.pop_streak), n); //only collect degree prefetches if it is smaller then elems in stack
   for (uint32_t i = 0; i < k; ++i) {
-    const auto& e = ss.entries[n - 1 - i];
-    const uint32_t first = sv.byte_off + e.off;
-    const uint32_t last  = first + TTPNodeBytes - 1;
-    for (uint32_t b = first / VX_CFG_MEM_BLOCK_SIZE; b <= last / VX_CFG_MEM_BLOCK_SIZE; ++b) {
-      const uint64_t line = sv.base_line + uint64_t(b) * VX_CFG_MEM_BLOCK_SIZE;
-      if (line == sv.miss_line || sv.lines->count(line)) continue;
+    const auto& e = ss.entries[n - 1 - i]; // select node (TOS first)
+    const uint32_t first = sv.byte_off + e.off; //address of nodes first byte
+    const uint32_t last  = first + TTPNodeBytes - 1; //address of nodes last byte 
+    for (uint32_t b = first / VX_CFG_MEM_BLOCK_SIZE; b <= last / VX_CFG_MEM_BLOCK_SIZE; ++b) { //divide to test lines instead of bytes
+      const uint64_t line = sv.base_line + uint64_t(b) * VX_CFG_MEM_BLOCK_SIZE; //line address calculation
+      if (line == sv.miss_line || sv.lines->count(line)) continue; //skips demand fetched lines (TOS) and lines already fetched
       if (std::find(sv.ttp_lines.begin(), sv.ttp_lines.end(), line) == sv.ttp_lines.end())
-        sv.ttp_lines.push_back(line);
+        sv.ttp_lines.push_back(line); //couldnt find line in ttp_lines
     }
   }
 }
@@ -473,9 +473,9 @@ void walk_bvh4_subtree(SceneView& sv,
       if (descend) {
         // Farther children first, so the last one dropped is the nearest.
         for (uint32_t i = hit_count; i-- > dsc + 1; ) {
-          if (ss.entries.size() < VX_CFG_RTU_STACK_DEPTH) {
-            ss.entries.push_back({lvl + 1, i, hits[i].offset});
-          } else {
+          if (ss.entries.size() < VX_CFG_RTU_STACK_DEPTH) { //there is space in the stack
+            ss.entries.push_back({lvl + 1, i, hits[i].offset}); //push farthest first closest last (level, rank, addr)
+          } else { //no more space in the stack
             ss.ovf     = true;
             ss.nd_lvl  = lvl + 1;
             ss.nd_rank = i;
@@ -484,29 +484,30 @@ void walk_bvh4_subtree(SceneView& sv,
         current = hits[dsc].offset;
         ++lvl;
         //Miki_(11/28)
-        ss.pop_streak = 1; //allways pops after descending ()
-        ss.set_path(lvl, dsc);
-        if (ss.follow && lvl == ss.trl_lvl) {
-          ss.follow = false;
+        ss.pop_streak = 1; //allways pops after descending (after pushing all children pop the top aka closest child)
+        ss.set_path(lvl, dsc); //remember the path to the popped node (level,rank)
+        if (ss.follow && lvl == ss.trl_lvl) { //restart reached back to the current node
+          ss.follow = false; //set restert follow to done
         }
         continue;
       }
     }
-
-    if (ctx.terminated) return;
-    if (ss.ovf) {
+    //next code is performed if at leaf node or internal node with no children:
+    if (ctx.terminated) return; //traversal terminated
+    if (ss.ovf) { //if stack full restart
       ++perf.bvh_stack_restarts;
       ss.restart = true;
       return;
     }
-    if (ss.entries.size() == stack_floor) return;
+    if (ss.entries.size() == stack_floor) return; //stack is empty for this subtree
+    //else
     ss.follow = false;
     const ShortStack::Entry e = ss.entries.back();
-    ss.entries.pop_back();
+    ss.entries.pop_back(); //pop from the stack
     //Miki_(11/28)
-    if (ss.pop_streak < 3) ++ss.pop_streak; //update FSM state
+    if (ss.pop_streak < 3) ++ss.pop_streak; //update FSM state on pop
 
-    current = e.off;
+    current = e.off; //set the current 
     lvl     = e.lvl;
     ss.set_path(e.lvl, e.rank);
   }
@@ -828,7 +829,7 @@ WalkResult Bvh4Walker::walk_lane(const RtuReq& req, uint32_t t, SceneView& sv,
     ss.follow   = true;
     ss.trl_lvl  = ss.nd_lvl;
     ss.trl_rank = ss.nd_rank;
-    //reset popstreak
+    //reset popstreak on restart
     ss.pop_streak = 0;
   }
 

@@ -506,8 +506,8 @@ struct SceneView {
   bool     miss      = false;
   uint64_t miss_line = 0;
   //Miki_(11/28)
-  uint32_t ttp_state = 0;              // TTP STATE
-  std::vector<uint64_t> ttp_lines;     // Lines to be prefetched
+  uint32_t ttp_state = 0;              // TTP STATE (number of lines to be prefetched on next memory request)
+  std::vector<uint64_t> ttp_lines;     // Lines waiting to be prefetched
 };
 
 struct Context {
@@ -592,7 +592,10 @@ struct PerfStats {
   //Miki_(11/28)
   //TTP Stats:
   uint64_t ttp_fetch_state[4] = {}; //FSM states at each node.
-  uint64_t ttp_cand_lines     = 0; //prefetch candidates produced during traversal. 
+  uint64_t ttp_cand_lines = 0; //prefetch candidates produced during traversal. 
+  //Miki_(11/29)
+  //total  # candidates put in the queue
+  uint64_t ttp_queued = 0;
   // Callback-pipeline counters: candidate lanes returned to the warp, by type.
   uint64_t ahs_callbacks       = 0;
   uint64_t chs_callbacks       = 0;

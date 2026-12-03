@@ -283,11 +283,20 @@ public:
         (unsigned long long)p.is_callbacks,
         (unsigned long long)p.reformation_yields);
     //Miki_(11/28)
-    std::fprintf(stderr,
+    //Print ttp state stats 
+    /* std::fprintf(stderr,
         "[rtu-stats] ttp_fetch_state s0=%llu s1=%llu s2=%llu s3+=%llu ttp_cand_lines=%llu\n",
         (unsigned long long)p.ttp_fetch_state[0], (unsigned long long)p.ttp_fetch_state[1],
         (unsigned long long)p.ttp_fetch_state[2], (unsigned long long)p.ttp_fetch_state[3],
         (unsigned long long)p.ttp_cand_lines);
+    */
+    //Miki_(11/29)
+    //add total queued candidates
+     std::fprintf(stderr,
+        "[rtu-stats] ttp_fetch_state s0=%llu s1=%llu s2=%llu s3+=%llu ttp_cand_lines=%llu ttp_queued=%llu\n",
+        (unsigned long long)p.ttp_fetch_state[0], (unsigned long long)p.ttp_fetch_state[1],
+        (unsigned long long)p.ttp_fetch_state[2], (unsigned long long)p.ttp_fetch_state[3],
+        (unsigned long long)p.ttp_cand_lines, (unsigned long long)p.ttp_queued);
   }
 
   void reset() {
@@ -591,6 +600,14 @@ public:
       //Miki_(11/28) 
       perf_stats_.ttp_fetch_state[std::min(sv.ttp_state, 3u)] += 1;
       perf_stats_.ttp_cand_lines += sv.ttp_lines.size();
+      //Miki_(11/29)
+      //create the current ttp queue on stall checking if prefetch line candidates have already been prefetched
+      cx.ttp_queue.clear();
+      for (uint64_t line : sv.ttp_lines){
+        if(!cx.ttp_sent.count(line)) cx.ttp_queue.push_back(line);
+      }
+      //increment total queued (later might use for unused prefetch candidates)
+      perf_stats_.ttp_queued += cx.ttp_queue.size();
     } else {
       s.lanes[cx.lane] = result;   // carries cb_pending if the ray yielded
       if (raylog::enabled()) raylog::on_walk_done(cx.lines);
