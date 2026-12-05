@@ -212,7 +212,7 @@ constexpr uint32_t kPhase2TriFlagOpaque   = 0x1u;
 constexpr uint32_t kPhase2TriFlagProc     = 0x2u;
 constexpr uint32_t kPhase2TriSbtIdxShift  = 8;
 constexpr uint32_t kPhase2TriSbtIdxMask   = 0xffu;
-constexpr uint32_t kRtuSceneHeaderBytes   = 16;
+constexpr uint32_t kRtuSceneHeaderBytes   = 16;    //node bytes 
 
 // Scene-kind tag (second uint32 of every scene header):
 //   0 = TRI_LIST  — flat triangle scan

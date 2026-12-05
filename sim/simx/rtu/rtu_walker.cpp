@@ -137,9 +137,9 @@ inline uint32_t hit_facing_bit(bool back_facing, uint32_t inst_flags) {
 struct ShortStack {
   static constexpr uint32_t kLevels = 64;
   struct Entry {
-    uint32_t lvl;
-    uint32_t rank;
-    uint32_t off;
+    uint32_t lvl; //node depth 
+    uint32_t rank; //child number left to right
+    uint32_t off; //offset in bytes
   };
   std::vector<Entry> entries;
   std::array<uint32_t, kLevels> path{};   // rank taken at each level
@@ -155,7 +155,7 @@ struct ShortStack {
   uint64_t pop_streak = 0; //TTP FSM state.  
 
   void set_path(uint32_t lvl, uint32_t rank) {
-    if (lvl < kLevels) path[lvl] = rank;
+    if (lvl < kLevels) path[lvl] = rank; 
   }
   uint32_t get_path(uint32_t lvl) const {
     return (lvl < kLevels) ? path[lvl] : 0;
@@ -181,11 +181,11 @@ void ttp_collect(SceneView& sv, const ShortStack& ss){
   for (uint32_t i = 0; i < k; ++i) {
     const auto& e = ss.entries[n - 1 - i]; // select node (TOS first)
     const uint32_t first = sv.byte_off + e.off; //address of nodes first byte
-    const uint32_t last  = first + TTPNodeBytes - 1; //address of nodes last byte 
+    const uint32_t last  = first + TTPNodeBytes - 1; //address of nodes last byte   first : | node size  | :last
     for (uint32_t b = first / VX_CFG_MEM_BLOCK_SIZE; b <= last / VX_CFG_MEM_BLOCK_SIZE; ++b) { //divide to test lines instead of bytes
       const uint64_t line = sv.base_line + uint64_t(b) * VX_CFG_MEM_BLOCK_SIZE; //line address calculation
       if (line == sv.miss_line || sv.lines->count(line)) continue; //skips demand fetched lines (TOS) and lines already fetched
-      if (std::find(sv.ttp_lines.begin(), sv.ttp_lines.end(), line) == sv.ttp_lines.end())
+      if (std::find(sv.ttp_lines.begin(), sv.ttp_lines.end(), line) == sv.ttp_lines.end()) //search through previously stored lines 
         sv.ttp_lines.push_back(line); //couldnt find line in ttp_lines
     }
   }
