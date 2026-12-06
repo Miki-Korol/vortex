@@ -35,27 +35,28 @@ void MemoryEngine::reset() {
 }
 
 void MemoryEngine::issue_memory() {
-  if (mshr_.empty()) mshr_.assign(kMshrEntries, Mshr{});
-  const uint32_t nctx = uint32_t(contexts_.size());
+  if (mshr_.empty()) mshr_.assign(kMshrEntries, Mshr{}); //??
+  const uint32_t nctx = uint32_t(contexts_.size()); // number of active contexts
   bool issued_this_tick = false;
 
   for (auto& port : dcache_req_) {
-    if (port.full()) continue;
+    if (port.full()) continue; //if no cache ports available do nothing
 
     // SELECT — round-robin so a context that keeps losing eventually wins.
-    uint32_t leader = nctx;
+    uint32_t leader = nctx; //set the leder to the number of contexts (used later to see if no contexts need memory requests)
     for (uint32_t i = 0; i < nctx; ++i) {
-      uint32_t idx = (rr_ctx_ + i) % nctx;
+      uint32_t idx = (rr_ctx_ + i) % nctx; //index the round robin from previous issue memory calls
       if (contexts_[idx].state == CtxState::REQ) { leader = idx; break; }
     }
-    if (leader == nctx) break;   // nothing wants a line
+    if (leader == nctx) break;   /*nothing wants a line (no contexts were in req state) 
+    I think we issue prefetches here for the arbiter described in the paper (issue prefetches only when no demand fetches)*/
 
-    const uint64_t addr = contexts_[leader].req_addr;
-    rr_ctx_ = (leader + 1) % nctx;
+    const uint64_t addr = contexts_[leader].req_addr; //Miki_(12/5) line the leader is requesting
+    rr_ctx_ = (leader + 1) % nctx; //store the round robin index for the next call as the context after the current one serviced
 
     // The selected context is the whole group: concurrent requests for the same
     // line are not coalesced, so a fetch never gains a second waiter.
-    std::vector<uint32_t> group{leader};
+    std::vector<uint32_t> group{leader}; //?? Miki_(12/5) dont get this (after this seems to be the issuing of the memory. I won't comment on it)
 
     // Allocate an entry and issue exactly one load for the whole group.
     uint32_t eidx = kMshrEntries;
@@ -84,7 +85,7 @@ void MemoryEngine::issue_memory() {
     m.tag     = tag;
     m.hart_id = 0;
     m.uuid    = 0;
-    port.send(m);
+    port.send(m); 
 
     for (uint32_t c : group) contexts_[c].state = CtxState::WAIT;
     ++perf_.mem_reads;

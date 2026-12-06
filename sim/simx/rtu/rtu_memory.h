@@ -61,9 +61,9 @@ private:
   // One in-flight line fetch and the contexts riding on it — without
   // coalescing, always the single context that requested it.
   struct Mshr {
-    bool     valid = false;
-    uint64_t addr  = 0;
-    std::vector<uint32_t> waiters;
+    bool     valid = false; //if valid true we need to fetch the line or are fetching the line
+    uint64_t addr  = 0; //address to be fetched
+    std::vector<uint32_t> waiters; //index of context that is waiting for this line
   };
 
   std::vector<Context>& contexts_;
