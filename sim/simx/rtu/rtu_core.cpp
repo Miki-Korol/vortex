@@ -598,17 +598,20 @@ public:
       cx.req_addr   = sv.miss_line;
       cx.next_state = CtxState::REQ;
       //Miki_(11/28) 
-      perf_stats_.ttp_fetch_state[std::min(sv.ttp_state, 3u)] += 1;
-      perf_stats_.ttp_cand_lines += sv.ttp_lines.size();
-      //Miki_(11/29)
-      //create the current ttp queue on stall checking if prefetch line candidates have already been prefetched
-      cx.ttp_queue.clear();
-      for (uint64_t line : sv.ttp_lines){
-        if(!cx.ttp_sent.count(line)) cx.ttp_queue.push_back(line);
+      
+      if (VX_CFG_RTU_TTP_ENABLE) {
+        perf_stats_.ttp_fetch_state[std::min(sv.ttp_state, 3u)] += 1;
+        perf_stats_.ttp_cand_lines += sv.ttp_lines.size();
+        //Miki_(11/29)
+        //create the current ttp queue on stall checking if prefetch line candidates have already been prefetched
+        cx.ttp_queue.clear();
+        for (uint64_t line : sv.ttp_lines){
+          if(!cx.ttp_sent.count(line)) cx.ttp_queue.push_back(line);
+        }
+        //increment total queued (later might use for unused prefetch candidates)
+        //perf_stats_.ttp_queued += cx.ttp_queue.size();
+        perf_stats_.ttp_queued += cx.ttp_queue.size();
       }
-      //increment total queued (later might use for unused prefetch candidates)
-      //perf_stats_.ttp_queued += cx.ttp_queue.size();
-      perf_stats_.ttp_queued += cx.ttp_queue.size();
     } else {
       s.lanes[cx.lane] = result;   // carries cb_pending if the ray yielded
       if (raylog::enabled()) raylog::on_walk_done(cx.lines);

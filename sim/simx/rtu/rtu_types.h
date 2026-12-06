@@ -492,7 +492,7 @@ struct Slot {
 //Miki_(11/29) 
 //configs prefetching enable stwitch
 #ifndef VX_CFG_RTU_TTP_ENABLE
-#define VX_CFG_RTU_TTP_ENABLE 0
+#define VX_CFG_RTU_TTP_ENABLE 1
 #endif
 
 // The functional scene image a context walks through: the lines it has already

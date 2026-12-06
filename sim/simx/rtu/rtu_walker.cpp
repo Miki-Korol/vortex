@@ -484,7 +484,9 @@ void walk_bvh4_subtree(SceneView& sv,
         current = hits[dsc].offset;
         ++lvl;
         //Miki_(11/28)
-        ss.pop_streak = 1; //allways pops after descending (after pushing all children pop the top aka closest child)
+        if (VX_CFG_RTU_TTP_ENABLE) {
+          ss.pop_streak = 1; //allways pops after descending (after pushing all children pop the top aka closest child)
+        }
         ss.set_path(lvl, dsc); //remember the path to the popped node (level,rank)
         if (ss.follow && lvl == ss.trl_lvl) { //restart reached back to the current node
           ss.follow = false; //set restert follow to done
@@ -505,7 +507,10 @@ void walk_bvh4_subtree(SceneView& sv,
     const ShortStack::Entry e = ss.entries.back();
     ss.entries.pop_back(); //pop from the stack
     //Miki_(11/28)
-    if (ss.pop_streak < 3) ++ss.pop_streak; //update FSM state on pop
+    
+    if (VX_CFG_RTU_TTP_ENABLE) {
+      if (ss.pop_streak < 3) ++ss.pop_streak; //update FSM state on pop
+    }
 
     current = e.off; //set the current 
     lvl     = e.lvl;
@@ -819,7 +824,9 @@ WalkResult Bvh4Walker::walk_lane(const RtuReq& req, uint32_t t, SceneView& sv,
     //Miki_(11/28)
     //on miss collect prefetch lines and reset popstreak if stack cleared
     if (sv.miss) {
-      ttp_collect(sv,ss);
+      if (VX_CFG_RTU_TTP_ENABLE) {
+        ttp_collect(sv,ss);
+      }
       return {true, false};
     }
     if (!ss.restart) break;
@@ -830,7 +837,9 @@ WalkResult Bvh4Walker::walk_lane(const RtuReq& req, uint32_t t, SceneView& sv,
     ss.trl_lvl  = ss.nd_lvl;
     ss.trl_rank = ss.nd_rank;
     //reset popstreak on restart
-    ss.pop_streak = 0;
+    if (VX_CFG_RTU_TTP_ENABLE) {
+        ss.pop_streak = 0;
+    }
   }
 
   return {false, emit_lane_result(req, l, t, ctx)};

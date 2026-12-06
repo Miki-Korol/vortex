@@ -52,7 +52,9 @@ void MemoryEngine::issue_memory() {
     }
     if (leader == nctx) {
       // There are no demand requests, so we'll try to issue a prefetch request
-      this->issue_prefetch_requests();
+      if (VX_CFG_RTU_TTP_ENABLE) {
+          this->issue_prefetch_requests();
+      }
       break;
     }   
 
@@ -103,7 +105,6 @@ void MemoryEngine::issue_memory() {
 
 void MemoryEngine::issue_prefetch_requests() {
   bool issued_this_tick = false;
-
   
   // Send a prefetch request for each free port
   for (auto& port : dcache_req_) {
