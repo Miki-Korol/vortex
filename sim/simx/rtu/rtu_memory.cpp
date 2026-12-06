@@ -123,10 +123,7 @@ void MemoryEngine::issue_prefetch_requests() {
       // Nobody currently has ttp lines queued
       break;
     }
-
-    //store the round robin index for the next call as the context after the current one serviced
-    ttp_rr_ctx_ = (prefetch_ctx_idx + 1) % nctx; 
-    
+ 
     // TODO: Don't know if this context has to be a waiter
     // This might affect performance
     std::vector<uint32_t> wait_group{prefetch_ctx_idx};
@@ -167,6 +164,12 @@ void MemoryEngine::issue_prefetch_requests() {
     for (uint32_t c : wait_group) contexts_[c].state = CtxState::WAIT;
     ++perf_.mem_reads;
     issued_this_tick = true;
+    
+    // if this context has no more ttp lines, update the round robin index
+    // to the next one
+    if (contexts_[prefetch_ctx_idx].ttp_queue.size() == 0) {
+        ttp_rr_ctx_ = (prefetch_ctx_idx + 1) % nctx; 
+    }
   }
   
   if (issued_this_tick) ++perf_.mem_issue_ticks;
