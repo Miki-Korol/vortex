@@ -32,6 +32,7 @@ void MemoryEngine::reset() {
   pending_.clear();
   next_tag_ = 0;
   rr_ctx_   = 0;
+  ttp_rr_ctx_ = 0;
 }
 
 void MemoryEngine::issue_memory() {
@@ -48,8 +49,10 @@ void MemoryEngine::issue_memory() {
       uint32_t idx = (rr_ctx_ + i) % nctx; //index the round robin from previous issue memory calls
       if (contexts_[idx].state == CtxState::REQ) { leader = idx; break; }
     }
-    if (leader == nctx) break;   /*nothing wants a line (no contexts were in req state) 
-    I think we issue prefetches here for the arbiter described in the paper (issue prefetches only when no demand fetches)*/
+    if (leader == nctx) {
+      // There are no demand requests, so we'll try to issue a prefetch request
+      this->issue_prefetch_requests();
+    }   
 
     const uint64_t addr = contexts_[leader].req_addr; //Miki_(12/5) line the leader is requesting
     rr_ctx_ = (leader + 1) % nctx; //store the round robin index for the next call as the context after the current one serviced
@@ -92,6 +95,74 @@ void MemoryEngine::issue_memory() {
     issued_this_tick = true;
   }
 
+  if (issued_this_tick) ++perf_.mem_issue_ticks;
+}
+
+void MemoryEngine::issue_prefetch_requests() {
+  bool issued_this_tick = false;
+  
+  // Send a prefetch request for each free port
+  for (auto& port : dcache_req_) {
+    if (port.full()) { continue; }
+
+    const uint32_t nctx = uint32_t(contexts_.size()); // number of active contexts
+
+    // round robin to get a context with waiting ttp lines
+    uint32_t prefetch_ctx_idx = nctx;
+    for (uint32_t i = 0; i < nctx; ++i) {
+      uint32_t idx = (ttp_rr_ctx_ + i) % nctx;
+      if (contexts_[idx].ttp_queue.size() > 0) { prefetch_ctx_idx = idx; break; }
+    }
+    
+    if (prefetch_ctx_idx == nctx) {
+      // Nobody currently has ttp lines queued
+      break;
+    }
+
+    //store the round robin index for the next call as the context after the current one serviced
+    ttp_rr_ctx_ = (prefetch_ctx_idx + 1) % nctx; 
+    
+    // TODO: Don't know if this context has to be a waiter
+    // This might affect performance
+    std::vector<uint32_t> wait_group{prefetch_ctx_idx};
+
+    // Allocate an MSHR entry and issue exactly one load for the whole group.
+    uint32_t eidx = kMshrEntries;
+    for (uint32_t i = 0; i < mshr_.size(); ++i) {
+      if (!mshr_[i].valid) { eidx = i; break; }
+    }
+    if (eidx == kMshrEntries) {
+      // Table full: the group stays in REQ and retries. Back-pressure, not a
+      // correctness issue — but it caps memory-level parallelism, which is the
+      // whole cost of a shallow table.
+      ++perf_.mshr_full_stalls;
+      break;
+    }
+
+    // Create the MSHR entry
+    Mshr& e = mshr_[eidx];
+    e.valid = true;
+    // front() doesn't pop, pop_front() doesn't return the item
+    e.addr  = contexts_[prefetch_ctx_idx].ttp_queue.front();
+    contexts_[prefetch_ctx_idx].ttp_queue.pop_front();
+    e.waiters = wait_group;
+
+    uint32_t tag = next_tag_++;
+    pending_[tag] = eidx;
+
+    MemReq m;
+    m.addr    = e.addr;
+    m.op      = MemOp::LD;
+    m.tag     = tag;
+    m.hart_id = 0;
+    m.uuid    = 0;
+    port.send(m); 
+
+    for (uint32_t c : wait_group) contexts_[c].state = CtxState::WAIT;
+    ++perf_.mem_reads;
+    issued_this_tick = true;
+  }
+  
   if (issued_this_tick) ++perf_.mem_issue_ticks;
 }
 

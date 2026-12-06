@@ -607,6 +607,7 @@ public:
         if(!cx.ttp_sent.count(line)) cx.ttp_queue.push_back(line);
       }
       //increment total queued (later might use for unused prefetch candidates)
+      //perf_stats_.ttp_queued += cx.ttp_queue.size();
       perf_stats_.ttp_queued += cx.ttp_queue.size();
     } else {
       s.lanes[cx.lane] = result;   // carries cb_pending if the ray yielded

@@ -78,6 +78,10 @@ private:
   std::unordered_map<uint32_t, uint32_t> pending_;
   uint32_t next_tag_ = 0;
   uint32_t rr_ctx_   = 0;   // SELECT rotation
+  uint32_t ttp_rr_ctx_   = 0;   // round robin index but for ttp
+
+  // Issues prefetch requests round robin if there are no demand requests
+  void issue_prefetch_requests();
 };
 
 }}  // namespace vortex::rtu
