@@ -15,6 +15,7 @@
 
 #include <cassert>
 #include <cstring>
+#include <iostream>
 
 #include "rtu_types.h"   // Context, CtxState, PerfStats
 
@@ -52,6 +53,7 @@ void MemoryEngine::issue_memory() {
     if (leader == nctx) {
       // There are no demand requests, so we'll try to issue a prefetch request
       this->issue_prefetch_requests();
+      break;
     }   
 
     const uint64_t addr = contexts_[leader].req_addr; //Miki_(12/5) line the leader is requesting
@@ -73,7 +75,8 @@ void MemoryEngine::issue_memory() {
       ++perf_.mshr_full_stalls;
       break;
     }
-
+    
+    
     Mshr& e = mshr_[eidx];
     e.valid = true;
     e.addr  = addr;
@@ -100,6 +103,7 @@ void MemoryEngine::issue_memory() {
 
 void MemoryEngine::issue_prefetch_requests() {
   bool issued_this_tick = false;
+
   
   // Send a prefetch request for each free port
   for (auto& port : dcache_req_) {
@@ -112,7 +116,7 @@ void MemoryEngine::issue_prefetch_requests() {
     for (uint32_t i = 0; i < nctx; ++i) {
       uint32_t idx = (ttp_rr_ctx_ + i) % nctx;
       if (contexts_[idx].ttp_queue.size() > 0) { prefetch_ctx_idx = idx; break; }
-    }
+    } 
     
     if (prefetch_ctx_idx == nctx) {
       // Nobody currently has ttp lines queued
@@ -128,6 +132,7 @@ void MemoryEngine::issue_prefetch_requests() {
 
     // Allocate an MSHR entry and issue exactly one load for the whole group.
     uint32_t eidx = kMshrEntries;
+
     for (uint32_t i = 0; i < mshr_.size(); ++i) {
       if (!mshr_[i].valid) { eidx = i; break; }
     }
