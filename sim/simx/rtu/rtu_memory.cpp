@@ -160,6 +160,7 @@ void MemoryEngine::issue_prefetch_requests() {
     m.hart_id = 0;
     m.uuid    = 0;
     port.send(m); 
+    contexts_[prefetch_ctx_idx].ttp_sent.insert(e.addr);
 
     for (uint32_t c : wait_group) contexts_[c].state = CtxState::WAIT;
     ++perf_.mem_reads;
