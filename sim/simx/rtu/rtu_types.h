@@ -494,6 +494,17 @@ struct Slot {
 #ifndef VX_CFG_RTU_TTP_ENABLE
 #define VX_CFG_RTU_TTP_ENABLE 1
 #endif
+//Miki_(12/9) enable waitstats
+// 1 = prefetch makes the ray an MSHR waiter and forces it into WAIT (current behaviour)
+// 0 = send-only: the prefetch only fills the RTCache; the ray is untouched
+#ifndef VX_CFG_RTU_TTP_WAIT
+#define VX_CFG_RTU_TTP_WAIT 1
+#endif
+// Duplicate suppression: 0 = count only, 1 = skip prefetches whose line was
+// among the last 64 requests from any ray.
+#ifndef VX_CFG_RTU_TTP_DEDUP
+#define VX_CFG_RTU_TTP_DEDUP 0
+#endif
 
 // The functional scene image a context walks through: the lines it has already
 // pulled, keyed by address. A read of a line it does not hold is a miss — the
@@ -544,6 +555,9 @@ struct Context {
   std::deque<uint64_t> ttp_queue;
   //set of all lines already prefetched. stops duplicate prefetch requests
   std::unordered_set<uint64_t> ttp_sent;
+  //Miki_(12/9) //sent_stats
+    uint64_t req_tick = 0;                                  // tick this ray's demand was sent
+  std::unordered_map<uint64_t, uint64_t> ttp_sent_tick;   // line -> tick it was prefetched
 };
 
 // Shader queue entry. One per yielded (slot, lane). The
@@ -596,6 +610,22 @@ struct PerfStats {
   //Miki_(11/29)
   //total  # candidates put in the queue
   uint64_t ttp_queued = 0;
+  //Miki_(12/9)
+    // Demand requests between consecutive prefetches, bucketed: 0,1,2,3-4,5-8,9-16,17+
+  uint64_t ttp_gap_hist[7]    = {};
+  uint64_t ttp_gap_sum        = 0;
+  uint64_t ttp_pf_sent        = 0;
+  uint64_t ttp_ctx_streak_max = 0;
+    // Prefetch usefulness: demands for lines this ray had prefetched, and how early.
+  uint64_t ttp_used = 0, ttp_lead_sum = 0;
+  // Demand latency (send -> response, ticks): lines prefetched vs not.
+  uint64_t lat_pf_sum = 0, lat_pf_n = 0, lat_np_sum = 0, lat_np_n = 0;
+  // Buckets: <=4, 5-8, 9-16, 17-32, 33-64, 65-128, 129-256, 257+
+  uint64_t lat_pf_hist[8] = {}, lat_np_hist[8] = {};
+  // Prefetches whose line was among the last 64 lines requested by ANY ray.
+  uint64_t ttp_dup_demand = 0, ttp_dup_pf = 0;
+  uint64_t demand_sent = 0;   // demand requests sent (excludes prefetches)
+    uint64_t ttp_dup_flagged = 0;   // prefetches matching a recent request (skipped if DEDUP=1)
   // Callback-pipeline counters: candidate lanes returned to the warp, by type.
   uint64_t ahs_callbacks       = 0;
   uint64_t chs_callbacks       = 0;

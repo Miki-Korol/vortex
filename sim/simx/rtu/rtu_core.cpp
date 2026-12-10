@@ -292,13 +292,48 @@ public:
     */
     //Miki_(11/29)
     //add total queued candidates
-     std::fprintf(stderr,
+    std::fprintf(stderr,
         "[rtu-stats] ttp_fetch_state s0=%llu s1=%llu s2=%llu s3+=%llu ttp_cand_lines=%llu ttp_queued=%llu\n",
         (unsigned long long)p.ttp_fetch_state[0], (unsigned long long)p.ttp_fetch_state[1],
         (unsigned long long)p.ttp_fetch_state[2], (unsigned long long)p.ttp_fetch_state[3],
         (unsigned long long)p.ttp_cand_lines, (unsigned long long)p.ttp_queued);
+    //Miki_(12/9) print arbitration stats
+    std::fprintf(stderr,
+        "[rtu-stats] ttp_pf_sent=%llu avg_demand_gap=%.2f gap_hist[0,1,2,3-4,5-8,9-16,17+]="
+        "%llu,%llu,%llu,%llu,%llu,%llu,%llu ctx_streak_max=%llu\n",
+        (unsigned long long)p.ttp_pf_sent,
+        p.ttp_pf_sent ? double(p.ttp_gap_sum) / double(p.ttp_pf_sent) : 0.0,
+        (unsigned long long)p.ttp_gap_hist[0], (unsigned long long)p.ttp_gap_hist[1],
+        (unsigned long long)p.ttp_gap_hist[2], (unsigned long long)p.ttp_gap_hist[3],
+        (unsigned long long)p.ttp_gap_hist[4], (unsigned long long)p.ttp_gap_hist[5],
+        (unsigned long long)p.ttp_gap_hist[6], (unsigned long long)p.ttp_ctx_streak_max);
+          auto avg = [](uint64_t s, uint64_t n) { return n ? double(s) / double(n) : 0.0; };
+    std::fprintf(stderr,
+        "[rtu-stats] ttp_used=%llu of ttp_pf_sent=%llu, avg_lead=%.1f ticks\n"
+        "[rtu-stats] demand_latency prefetched: n=%llu avg=%.1f | not_prefetched: n=%llu avg=%.1f\n"
+        "[rtu-stats] lat_hist[<=4,5-8,9-16,17-32,33-64,65-128,129-256,257+]\n"
+        "[rtu-stats]   pf=%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n"
+        "[rtu-stats]   np=%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n"
+        "[rtu-stats] ttp_dup_last64: with_demand=%llu with_prefetch=%llu\n",
+        (unsigned long long)p.ttp_used, (unsigned long long)p.ttp_pf_sent, avg(p.ttp_lead_sum, p.ttp_used),
+        (unsigned long long)p.lat_pf_n, avg(p.lat_pf_sum, p.lat_pf_n),
+        (unsigned long long)p.lat_np_n, avg(p.lat_np_sum, p.lat_np_n),
+        (unsigned long long)p.lat_pf_hist[0], (unsigned long long)p.lat_pf_hist[1],
+        (unsigned long long)p.lat_pf_hist[2], (unsigned long long)p.lat_pf_hist[3],
+        (unsigned long long)p.lat_pf_hist[4], (unsigned long long)p.lat_pf_hist[5],
+        (unsigned long long)p.lat_pf_hist[6], (unsigned long long)p.lat_pf_hist[7],
+        (unsigned long long)p.lat_np_hist[0], (unsigned long long)p.lat_np_hist[1],
+        (unsigned long long)p.lat_np_hist[2], (unsigned long long)p.lat_np_hist[3],
+        (unsigned long long)p.lat_np_hist[4], (unsigned long long)p.lat_np_hist[5],
+        (unsigned long long)p.lat_np_hist[6], (unsigned long long)p.lat_np_hist[7],
+        (unsigned long long)p.ttp_dup_demand, (unsigned long long)p.ttp_dup_pf);
+    std::fprintf(stderr, "[rtu-stats] demand_sent=%llu prefetch_sent=%llu\n",
+            (unsigned long long)p.demand_sent, (unsigned long long)p.ttp_pf_sent);
+    std::fprintf(stderr, "[rtu-stats] demand_sent=%llu prefetch_sent=%llu dup_flagged=%llu\n",
+            (unsigned long long)p.demand_sent, (unsigned long long)p.ttp_pf_sent,
+            (unsigned long long)p.ttp_dup_flagged);
   }
-
+  
   void reset() {
     pool_.reset();
     for (auto& cx : contexts_) cx = Context{};

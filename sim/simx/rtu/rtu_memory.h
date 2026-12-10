@@ -28,6 +28,7 @@
 #ifndef _VX_RTU_MEMORY_H_
 #define _VX_RTU_MEMORY_H_
 
+#include <array>
 #include <cstdint>
 #include <unordered_map>
 #include <vector>
@@ -61,9 +62,10 @@ private:
   // One in-flight line fetch and the contexts riding on it — without
   // coalescing, always the single context that requested it.
   struct Mshr {
-    bool     valid = false; //if valid true we need to fetch the line or are fetching the line
-    uint64_t addr  = 0; //address to be fetched
-    std::vector<uint32_t> waiters; //index of context that is waiting for this line
+    bool     valid = false; // entry in use: a fetch for addr has been sent and awaits its response
+    bool     is_pf = false; // TTP-lat: entry belongs to a prefetch (not a demand)
+    uint64_t addr  = 0;     // line being fetched
+    std::vector<uint32_t> waiters; // contexts woken when this line returns
   };
 
   std::vector<Context>& contexts_;
@@ -79,6 +81,19 @@ private:
   uint32_t next_tag_ = 0;
   uint32_t rr_ctx_   = 0;   // SELECT rotation
   uint32_t ttp_rr_ctx_   = 0;   // round robin index but for ttp
+  uint64_t tick_           = 0;
+  uint64_t demand_cnt_     = 0;
+  uint64_t last_pf_demand_ = 0;
+  uint32_t last_pf_ctx_    = ~0u;
+  uint64_t pf_streak_      = 0;
+  uint32_t dbg_lines_      = 0;
+
+  // TTP-dup: the last 64 line requests from ALL rays (kind 1 = demand, 2 = prefetch).
+  std::array<uint64_t, 64> recent_addr_{};
+  std::array<uint8_t,  64> recent_kind_{};
+  uint32_t recent_pos_ = 0;
+  void    note_recent(uint64_t addr, uint8_t kind);
+  uint8_t recent_kind(uint64_t addr) const;   // 0 = not among the last 64
 
   // Issues prefetch requests round robin if there are no demand requests
   void issue_prefetch_requests();
